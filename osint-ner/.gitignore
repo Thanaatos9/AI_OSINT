@@ -1,0 +1,8 @@
+data/data_set.json
+data/*.spacy
+data/annotations*.json
+data/enriched.jsonl
+data/review_sample.txt
+output/
+__pycache__/
+.env
