@@ -46,11 +46,29 @@ def remove_overlaps(entities):
 def main():
     data = json.loads(IN.read_text(encoding="utf-8"))
 
+    ALL_LABELS = {
+        "PERSON_MILITARY", "PERSON_POLITICAL", "PERSON_INTEL",
+        "PERSON_DIPLOMAT", "PERSON_CEO",
+        "WEAPON_MISSILE", "WEAPON_DRONE", "WEAPON_ARTILLERY", "WEAPON_ARMOR",
+        "WEAPON_AIR", "WEAPON_NAVAL", "WEAPON_BOMB", "WEAPON_CYBER",
+        "UNIT_INFANTRY", "UNIT_ARMOR", "UNIT_SPECIAL", "UNIT_AIR",
+        "UNIT_NAVAL", "UNIT_ARTILLERY",
+        "ORG_COMMAND", "ORG_MINISTRY", "ORG_ALLIANCE", "ORG_INTEL",
+        "ORG_PMC", "ORG_INDUSTRY",
+        "LOC_CITY", "LOC_REGION", "LOC_FRONT", "LOC_BASE",
+        "OP_OFFENSIVE", "OP_DEFENSIVE", "OP_CYBER", "OP_INTEL",
+        "COUNTRY_BELLIGERENT", "COUNTRY_SUPPORTER", "COUNTRY_NEUTRAL",
+        "SUPPLY_AID", "SUPPLY_AMMO", "SUPPLY_FUEL", "SUPPLY_INTEL",
+        "EVENT_STRIKE", "EVENT_BATTLE", "EVENT_CAPTURE",
+        "EVENT_RETREAT", "EVENT_NEGOTIATION",
+        "TACTIC_MANEUVER", "TACTIC_SIEGE", "TACTIC_RECON", "TACTIC_EW",
+    }
+
     total_ents = 0
     bad_offsets = 0
     overlap_removed = 0
     cleaned = []
-    label_counts = {"WEAPON": 0, "MIL_UNIT": 0, "MIL_ORG": 0}
+    label_counts = {lbl: 0 for lbl in sorted(ALL_LABELS)}
 
     for text, meta in data:
         ents = meta.get("entities", [])
@@ -69,17 +87,42 @@ def main():
         for _, _, lbl in valid:
             if lbl in label_counts:
                 label_counts[lbl] += 1
+            else:
+                label_counts[lbl] = label_counts.get(lbl, 0) + 1
         cleaned.append([text, {"entities": valid,
                                "id": meta.get("id"), "date": meta.get("date")}])
 
     # Rapport global
+    CATEGORIES = {
+        "PERSON":  ["PERSON_MILITARY", "PERSON_POLITICAL", "PERSON_INTEL", "PERSON_DIPLOMAT", "PERSON_CEO"],
+        "WEAPON":  ["WEAPON_MISSILE", "WEAPON_DRONE", "WEAPON_ARTILLERY", "WEAPON_ARMOR", "WEAPON_AIR", "WEAPON_NAVAL", "WEAPON_BOMB", "WEAPON_CYBER"],
+        "UNIT":    ["UNIT_INFANTRY", "UNIT_ARMOR", "UNIT_SPECIAL", "UNIT_AIR", "UNIT_NAVAL", "UNIT_ARTILLERY"],
+        "ORG":     ["ORG_COMMAND", "ORG_MINISTRY", "ORG_ALLIANCE", "ORG_INTEL", "ORG_PMC", "ORG_INDUSTRY"],
+        "LOC":     ["LOC_CITY", "LOC_REGION", "LOC_FRONT", "LOC_BASE"],
+        "OP":      ["OP_OFFENSIVE", "OP_DEFENSIVE", "OP_CYBER", "OP_INTEL"],
+        "COUNTRY": ["COUNTRY_BELLIGERENT", "COUNTRY_SUPPORTER", "COUNTRY_NEUTRAL"],
+        "SUPPLY":  ["SUPPLY_AID", "SUPPLY_AMMO", "SUPPLY_FUEL", "SUPPLY_INTEL"],
+        "EVENT":   ["EVENT_STRIKE", "EVENT_BATTLE", "EVENT_CAPTURE", "EVENT_RETREAT", "EVENT_NEGOTIATION"],
+        "TACTIC":  ["TACTIC_MANEUVER", "TACTIC_SIEGE", "TACTIC_RECON", "TACTIC_EW"],
+    }
+    total_valid = sum(label_counts.values())
     print("=== VALIDATION ===")
     print(f"Articles               : {len(data)}")
     print(f"Entités proposées      : {total_ents}")
     print(f"Offsets invalides      : {bad_offsets} (retirés)")
     print(f"Chevauchements retirés : {overlap_removed}")
-    print(f"Répartition par label  : {label_counts}")
-    print(f"Entités/article (moy)  : {sum(label_counts.values())/max(len(data),1):.1f}")
+    print(f"Entités valides        : {total_valid}")
+    print(f"Entités/article (moy)  : {total_valid/max(len(data),1):.1f}")
+    print("\nRépartition par catégorie :")
+    for cat, sublabels in CATEGORIES.items():
+        cat_total = sum(label_counts.get(l, 0) for l in sublabels)
+        print(f"  {cat:<8} {cat_total:>5}  ", end="")
+        for lbl in sublabels:
+            n = label_counts.get(lbl, 0)
+            if n:
+                short = lbl.split("_", 1)[1]
+                print(f"{short}={n} ", end="")
+        print()
 
     # 3. Échantillon de relecture humaine en contexte
     sample = random.sample(cleaned, min(N_REVIEW, len(cleaned)))
